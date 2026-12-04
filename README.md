@@ -6,6 +6,10 @@
 
 直接以瀏覽器開啟 `index.html`，或在此資料夾啟動任何靜態 HTTP 伺服器。無需安裝套件或建置工具。
 
+## 發布至 GitHub Pages
+
+此 repository 尚未啟用 GitHub Pages。Repository 管理者需先到 **Settings → Pages**，將 **Build and deployment** 的來源設為 **GitHub Actions**；接著到 **Actions → Deploy static site to GitHub Pages → Run workflow** 手動啟動部署。部署完成後，Pages 網址會顯示在 workflow 執行結果中。
+
 ## 示範操作
 
 - 初次開啟會進入已登入的組長示範空間。
