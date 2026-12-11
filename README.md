@@ -1,29 +1,47 @@
-# 一起交差｜前端互動原型
+# 一起交差｜小組協作空間
 
-期末分工救援站的原生 HTML、CSS、JavaScript 前端原型。此階段使用瀏覽器 `localStorage` 模擬 Firebase 資料服務，不會連接 Firebase、Gemini API、電子郵件服務或推播服務。
+以原生 HTML、CSS、JavaScript 建立的協作網站，沿用 TEAMSPACE Firebase 專案 `teamspace-188d5`。
 
-## 本機預覽
+## 目前功能
 
-直接以瀏覽器開啟 `index.html`，或在此資料夾啟動任何靜態 HTTP 伺服器。無需安裝套件或建置工具。
+- Google 登入／登出使用 Firebase Authentication。
+- 登入後以 Firebase UID 讀取個人團隊索引，並即時監聽團隊成員與任務。
+- 可建立團隊、用邀請碼加入團隊、切換團隊、修改團隊名稱及換發邀請碼。
+- 任務可新增、修改、刪除及更新狀態；任務與團隊資料存在 Firestore `groups/{groupId}` 結構中。
+- 會議、站內通知、通知偏好與 Gemini 草稿仍是 UID 專屬的瀏覽器本機資料，尚未同步至 Firestore 或外部服務。
 
-## 發布至 GitHub Pages
+## 本機執行
 
-此 repository 尚未啟用 GitHub Pages。Repository 管理者需先到 **Settings → Pages**，將 **Build and deployment** 的來源設為 **GitHub Actions**；接著到 **Actions → Deploy static site to GitHub Pages → Run workflow** 手動啟動部署。部署完成後，Pages 網址會顯示在 workflow 執行結果中。
+在專案根目錄執行：
 
-## 示範操作
+```powershell
+python -m http.server 8000
+```
 
-- 初次開啟會進入已登入的組長示範空間。
-- 左下角切換按鈕可輪流切換示範成員，並檢查不同角色權限。
-- 可操作總覽、任務、新增任務、討論提案／審核／發布、收件確認、出席回覆、通知中心、團隊設定、通知偏好及 Gemini 草稿模擬。
-- 團隊設定頁的「重設範例資料」會將本機資料恢復到初始範例。
+瀏覽器開啟 <http://localhost:8000>。Google OAuth 的 Firebase 授權網域需包含 `localhost`。
+
+若電腦沒有 Python，可用 Node.js 內建 HTTP 模組啟動同一網站：
+
+```powershell
+node dev-server.js
+```
+
+## Firestore 安全規則
+
+`firestore.rules` 沿用目前資料庫的 `groups`、`members`、`tasks`、`inviteCodes` 與 `users/{uid}/groups` 路徑；`firebase.json` 和 `.firebaserc` 指向既有 TEAMSPACE 專案。規則須發布至 Firebase Console 或使用已登入的 Firebase CLI 後，團隊／任務 CRUD 才能由前端正常使用。
+
+使用 CLI 發布規則：
+
+```powershell
+firebase deploy --only firestore:rules --project teamspace-188d5
+```
 
 ## 專案檔案
 
-- `index.html`：應用程式入口。
-- `styles.css`：視覺樣式與 RWD 斷點。
-- `src/app.js`：畫面、操作流程及前端狀態呈現。
-- `src/data.js`：本機模擬資料層；日後可由 Firebase 實作替換。
-- `期末分工救援站_最終系統規格書.md`：系統需求、資料模型、架構及驗收規格。
-- `一起交差_系統開發需求定義書.pdf`：需求定義文件。
-
-正式版串接時，Firebase Authentication、Cloud Firestore、Cloud Functions／Scheduler、Web Push 與 Gemini 需在資料層和服務層實作；GitHub Pages 只負責提供靜態前端。
+- `index.html`：載入 Firebase compat SDK 與前端程式。
+- `styles.css`：網站樣式與響應式版面。
+- `src/firebase-auth.js`：TEAMSPACE Firebase 初始化、Google 登入及登出。
+- `src/data.js`：Firestore 團隊／任務資料層及 UID 專屬本機偏好資料。
+- `src/app.js`：頁面呈現、表單及操作流程。
+- `firestore.rules`：Firestore 權限規則草案。
+- `期末分工救援站_最終系統規格書.md`、`一起交差_系統開發需求定義書.pdf`：產品需求與系統規格。

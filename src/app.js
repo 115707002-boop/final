@@ -8,7 +8,7 @@
     ["notifications", "通知中心", "♧"], ["team", "團隊設定", "⚙"], ["settings", "通知偏好", "☷"]
   ];
   const esc = (value = "") => String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  const userName = uid => data.state.users.find(u => u.uid === uid)?.name || "尚未指派";
+  const userName = uid => data.state.users.find(u => u.uid === uid)?.name || (uid === data.state.currentUid ? data.currentUser?.name : "尚未指派") || "尚未指派";
   const currentTeam = () => data.currentTeam;
   const teamTasks = () => data.state.tasks.filter(t => t.teamId === currentTeam()?.id);
   const teamMeetings = () => data.state.meetings.filter(m => m.teamId === currentTeam()?.id);
@@ -40,10 +40,10 @@
       <label class="field-label" for="team-select">目前團隊</label>
       <select class="team-select" id="team-select">${data.state.teams.map(t => `<option value="${t.id}" ${t.id === team?.id ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select>
       <div class="nav-caption">工作空間</div><nav class="main-nav">${nav}</nav>
-      <div class="sidebar-bottom"><div class="member-line">${person(u.uid)}<span><b>${esc(u.name)}</b><small>${u.role === "leader" ? "組長" : "組員"} · 模擬登入</small></span><button class="icon-button" title="切換示範角色" data-action="switch-role">⇄</button></div>
-      <button class="logout-link" data-action="logout">登出示範帳號 <span>↗</span></button></div>
-    </aside><main class="main-area"><header class="topbar"><div class="mobile-brand"><span class="brand-icon">一</span><b>一起交差</b></div><div class="breadcrumb">${esc(team?.name || "我的空間")} <span>/</span> ${views.find(v => v[0] === data.state.activeView)?.[1] || "總覽"}</div><div class="top-actions"><span class="prototype-chip"><i></i> 前端互動原型</span><button class="icon-button notification-button" data-view="notifications" aria-label="通知中心">♧${unread() ? `<i></i>` : ""}</button><span class="top-avatar">${esc(u.initials)}</span></div></header>
-      <section class="page-content">${content}</section><footer class="app-footer">一起交差 <span>·</span> 讓每個進度都有人接住 <span class="demo-note">此版本使用瀏覽器本機模擬資料</span></footer></main>
+      <div class="sidebar-bottom"><div class="member-line">${person(u.uid)}<span><b>${esc(u.name)}</b><small>${esc(u.email || "Google 帳戶")} · ${isLeader() ? "組長" : "組員"}</small></span></div>
+      <button class="logout-link" data-action="logout">登出 <span>↗</span></button></div>
+    </aside><main class="main-area"><header class="topbar"><div class="mobile-brand"><span class="brand-icon">一</span><b>一起交差</b></div><div class="breadcrumb">${esc(team?.name || "我的空間")} <span>/</span> ${views.find(v => v[0] === data.state.activeView)?.[1] || "總覽"}</div><div class="top-actions"><span class="prototype-chip"><i></i> Firestore 同步</span><button class="icon-button notification-button" data-view="notifications" aria-label="通知中心">♧${unread() ? `<i></i>` : ""}</button><span class="top-avatar">${esc(u.initials)}</span></div></header>
+      <section class="page-content">${data.state.error ? `<div class="alert-strip firebase-error"><span>!</span><div><b>Firebase 連線問題</b><small>${esc(data.state.error)}</small></div></div>` : ""}${content}</section><footer class="app-footer">一起交差 <span>·</span> 讓每個進度都有人接住 <span class="demo-note">團隊與任務同步至 Firestore；討論及通知仍為此瀏覽器資料</span></footer></main>
       <nav class="mobile-nav">${views.slice(0, 4).map(([id, label, icon]) => `<button data-view="${id}" class="${data.state.activeView === id ? "active" : ""}"><span>${icon}</span>${label}</button>`).join("")}</nav>`;
   }
 
@@ -72,7 +72,7 @@
       <section class="card"><div class="card-heading"><div><h2>近期討論</h2><p>掌握每位組員的通知與出席回覆</p></div><button class="text-button" data-view="meetings">討論管理 →</button></div>${soon ? meetingSummary(soon) : `<div class="empty-state">目前沒有已發布的討論安排。</div>`}</section>
       <section class="ai-banner"><div class="ai-glyph">✦</div><div><b>把報告說明變成可執行任務</b><p>Gemini 草稿可逐項編輯，確認後才加入團隊清單。</p></div><button class="button button-dark" data-view="ai">建立 AI 草稿 <span>→</span></button></section></div>
       <aside class="stack"><section class="card activity-card"><div class="card-heading"><div><h2>待我處理</h2><p>需要你確認的事項</p></div><span class="count-chip">${pending + unread()}</span></div>${actionItems()}</section>
-      <section class="card team-card"><div class="card-heading"><div><h2>小組成員</h2><p>${currentTeam().members.length} 位一起完成報告</p></div><button class="icon-button" data-view="team" aria-label="團隊設定">···</button></div>${currentTeam().members.map(uid=>`<div class="team-person">${person(uid)}<span><b>${esc(userName(uid))}</b><small>${uid === currentTeam().members[0] ? "組長" : "組員"}</small></span>${uid === data.state.currentUid ? `<span class="you-tag">我</span>` : ""}</div>`).join("")}<button class="invite-link" data-view="team">＋ 邀請組員加入</button></section>
+      <section class="card team-card"><div class="card-heading"><div><h2>小組成員</h2><p>${currentTeam().members.length} 位一起完成報告</p></div><button class="icon-button" data-view="team" aria-label="團隊設定">···</button></div>${currentTeam().members.map(uid=>`<div class="team-person">${person(uid)}<span><b>${esc(userName(uid))}</b><small>${uid === currentTeam().ownerUid ? "組長" : "組員"}</small></span>${uid === data.state.currentUid ? `<span class="you-tag">我</span>` : ""}</div>`).join("")}<button class="invite-link" data-view="team">＋ 邀請組員加入</button></section>
       <section class="card tip-card"><span class="tip-icon">✦</span><b>小提醒</b><p>在通知中心確認收件，組長就能知道訊息已送達；出席回覆則可另外更新。</p></section></aside></div>`;
   }
   function actionItems() {
@@ -123,8 +123,7 @@
     return `${pageHeading("TEAM SETTINGS", "團隊設定", "管理邀請與成員；每個團隊的任務與討論彼此獨立。", `<button class="button button-primary" data-action="create-team">＋ 建立團隊</button>`)}
       <div class="settings-layout"><section class="card settings-card"><div class="card-heading"><div><h2>基本資料</h2><p>${isLeader() ? "這些資訊會顯示在團隊工作空間" : "只有組長可以修改團隊資料"}</p></div></div><form id="team-name-form" class="form-grid"><label class="form-field full"><span>團隊名稱</span><input name="name" required maxlength="50" value="${esc(team.name)}" ${isLeader() ? "" : "disabled"}></label><div class="full">${isLeader() ? `<button class="button button-primary">儲存變更</button>` : ""}</div></form></section>
       <section class="card settings-card"><div class="card-heading"><div><h2>邀請組員</h2><p>分享代碼，讓組員登入後加入團隊</p></div></div><div class="invite-code"><span>${esc(team.inviteCode)}</span><button class="button button-outline" data-action="copy-invite">複製</button>${isLeader() ? `<button class="button button-plain" data-action="rotate-invite">換發</button>` : ""}</div><p class="helper-note">${isLeader() ? "換發後舊邀請碼立即失效。" : "邀請碼由組長管理。"}</p><div class="join-team"><label class="form-field"><span>加入其他團隊</span><input id="join-code" placeholder="輸入邀請碼"></label><button class="button button-soft" data-action="join-team">加入</button></div></section>
-      <section class="card settings-card full-span"><div class="card-heading"><div><h2>團隊成員</h2><p>${team.members.length} 位成員</p></div></div>${team.members.map(uid=>`<div class="member-setting-row">${person(uid)}<div><b>${esc(userName(uid))}${uid === data.state.currentUid ? "（我）" : ""}</b><small>${esc(data.state.users.find(u=>u.uid===uid)?.email || "demo@example.edu")}</small></div><span class="role-chip">${uid === team.members[0] ? "組長" : "組員"}</span></div>`).join("")}</section>
-      <section class="card settings-card full-span"><div class="demo-controls"><div><b>示範模式資料</b><p>資料只存在此瀏覽器。可重設回初始範例，方便再次展示流程。</p></div><button class="button button-outline" data-action="reset-demo">重設範例資料</button></div></section></div>`;
+      <section class="card settings-card full-span"><div class="card-heading"><div><h2>團隊成員</h2><p>${team.members.length} 位成員</p></div></div>${team.members.map(uid=>`<div class="member-setting-row">${person(uid)}<div><b>${esc(userName(uid))}${uid === data.state.currentUid ? "（我）" : ""}</b><small>${esc(data.state.users.find(u=>u.uid===uid)?.email || "")}</small></div><span class="role-chip">${uid === team.ownerUid ? "組長" : "組員"}</span></div>`).join("")}</section></div>`;
   }
   function settingsPage() {
     const pref = data.currentPreferences;
@@ -139,17 +138,22 @@
 
   function render() {
     if (!data.state.signedIn) { app.innerHTML = loginPage(); return; }
+    if (data.state.loading) { app.innerHTML = `<main class="onboarding-screen"><section class="card onboarding-card"><div class="brand-icon large">一</div><h1>正在載入你的團隊</h1><p>正在從 TEAMSPACE Firestore 讀取帳號資料。</p></section></main>`; return; }
+    if (!currentTeam()) { app.innerHTML = noTeamPage(); return; }
     const pages = { home: homePage, tasks: tasksPage, meetings: meetingsPage, notifications: notificationsPage, team: teamPage, settings: settingsPage, ai: aiPage };
     app.innerHTML = shell((pages[data.state.activeView] || homePage)());
   }
-  function loginPage() { return `<main class="login-screen"><div class="login-art"><div class="login-brand"><span class="brand-icon">一</span><b>一起交差</b></div><div class="login-message"><span class="eyebrow">TEAMWORK, MADE CLEAR</span><h1>每份努力，<br>都能好好交棒。</h1><p>把任務期限、討論邀請與進度回覆放在同一個地方。一起完成，也一起準時交差。</p><div class="login-orbit"><span>✓</span><span>⌁</span><span>▣</span><i></i></div></div><small>課堂小組協作空間 · 前端互動原型</small></div><section class="login-panel"><div class="login-card"><div class="brand-icon large">一</div><div class="eyebrow">WELCOME BACK</div><h2>登入你的工作空間</h2><p>使用 Google 帳號繼續協作</p><button class="google-button" data-action="login" data-uid="u-lin"><span>G</span>以 Google 登入（模擬）</button><div class="login-divider"><span>快速體驗示範角色</span></div><div class="demo-login-buttons"><button class="button button-outline" data-action="login" data-uid="u-lin">以組長身份體驗</button><button class="button button-outline" data-action="login" data-uid="u-wu">以組員身份體驗</button></div><small>此版本不連接 Firebase，登入僅供操作流程展示。</small></div><div class="login-panel-foot">安全登入 · 團隊資料僅供成員查看</div></section></main>`; }
+  function loginPage() { return `<main class="login-screen"><div class="login-art"><div class="login-brand"><span class="brand-icon">一</span><b>一起交差</b></div><div class="login-message"><span class="eyebrow">TEAMWORK, MADE CLEAR</span><h1>每份努力，<br>都能好好交棒。</h1><p>把任務期限、討論邀請與進度回覆放在同一個地方。一起完成，也一起準時交差。</p><div class="login-orbit"><span>✓</span><span>⌁</span><span>▣</span><i></i></div></div><small>課堂小組協作空間 · Firebase 雲端同步</small></div><section class="login-panel"><div class="login-card"><div class="brand-icon large">一</div><div class="eyebrow">WELCOME BACK</div><h2>登入你的工作空間</h2><p>使用 Google 帳號繼續協作</p><button class="google-button" data-action="login"><span>G</span>以 Google 帳號登入</button><small>使用 TEAMSPACE Firebase Authentication；團隊與任務儲存於 Firestore。</small></div><div class="login-panel-foot">安全登入 · 團隊資料僅供成員查看</div></section></main>`; }
+
+  function noTeamPage() { return `<main class="onboarding-screen"><section class="card onboarding-card"><div class="brand-icon large">一</div><div class="eyebrow">YOUR WORKSPACE</div><h1>歡迎，${esc(data.currentUser?.name || "Google 使用者")}</h1><p>建立一個新團隊，或輸入組長提供的邀請碼加入。</p>${data.state.error ? `<div class="alert-strip firebase-error"><span>!</span><div><b>無法載入團隊</b><small>${esc(data.state.error)}</small></div></div>` : ""}<form id="create-team-form" class="onboarding-form"><label class="form-field"><span>新團隊名稱</span><input name="name" required maxlength="50" placeholder="例如：期末專題小組"></label><button class="button button-primary">建立團隊並成為組長</button></form><div class="onboarding-divider">或加入現有團隊</div><form id="join-team-form" class="onboarding-form"><label class="form-field"><span>團隊邀請碼</span><input name="code" required placeholder="輸入組長分享的邀請碼"></label><button class="button button-soft">加入團隊</button></form><button class="logout-link onboarding-logout" data-action="logout">登出</button></section></main>`; }
 
   function openDialog(html, wide = false) { dialog.className = `dialog ${wide ? "dialog-wide" : ""}`; dialog.innerHTML = `<button class="dialog-close" data-action="close-dialog" aria-label="關閉">×</button>${html}`; dialog.showModal(); }
   function taskDialog(task) {
     const t = task || { title: "", description: "", assigneeUid: data.state.currentUid, dueAt: new Date(Date.now()+86400000).toISOString(), status: "todo" };
     const canSetStatus = !task || task.assigneeUid === data.state.currentUid || isLeader();
+    const canDelete = task && (isLeader() || task.createdByUid === data.state.currentUid);
     const localDate = new Date(t.dueAt); localDate.setMinutes(localDate.getMinutes()-localDate.getTimezoneOffset());
-    openDialog(`<div class="eyebrow">${task ? "EDIT TASK" : "NEW TASK"}</div><h2>${task ? "編輯任務" : "新增任務"}</h2><p class="dialog-intro">每項任務都要有明確負責人與截止日。</p><form id="task-form" data-id="${task?.id || ""}"><label class="form-field"><span>任務名稱 <i>必填</i></span><input name="title" required maxlength="100" value="${esc(t.title)}" placeholder="例如：整理訪談逐字稿"></label><label class="form-field"><span>任務說明</span><textarea name="description" rows="3" placeholder="補充交付內容或注意事項">${esc(t.description)}</textarea></label><div class="two-fields"><label class="form-field"><span>負責人 <i>必填</i></span><select name="assigneeUid" required>${currentTeam().members.map(uid=>`<option value="${uid}" ${uid === t.assigneeUid ? "selected" : ""}>${esc(userName(uid))}</option>`).join("")}</select></label><label class="form-field"><span>截止日期 <i>必填</i></span><input type="datetime-local" name="dueAt" required value="${localDate.toISOString().slice(0,16)}"></label></div><label class="form-field"><span>狀態${canSetStatus ? "" : "（僅負責人或組長可更新）"}</span><select name="status" ${canSetStatus ? "" : "disabled"}><option value="todo" ${t.status === "todo" ? "selected" : ""}>待處理</option><option value="in_progress" ${t.status === "in_progress" ? "selected" : ""}>進行中</option><option value="done" ${t.status === "done" ? "selected" : ""}>已完成</option></select></label><div class="dialog-actions"><button type="button" class="button button-outline" data-action="close-dialog">取消</button><button class="button button-primary">儲存任務</button></div></form>`, true);
+    openDialog(`<div class="eyebrow">${task ? "EDIT TASK" : "NEW TASK"}</div><h2>${task ? "編輯任務" : "新增任務"}</h2><p class="dialog-intro">每項任務都要有明確負責人與截止日。</p><form id="task-form" data-id="${task?.id || ""}"><label class="form-field"><span>任務名稱 <i>必填</i></span><input name="title" required maxlength="100" value="${esc(t.title)}" placeholder="例如：整理訪談逐字稿"></label><label class="form-field"><span>任務說明</span><textarea name="description" rows="3" placeholder="補充交付內容或注意事項">${esc(t.description)}</textarea></label><div class="two-fields"><label class="form-field"><span>負責人 <i>必填</i></span><select name="assigneeUid" required>${currentTeam().members.map(uid=>`<option value="${uid}" ${uid === t.assigneeUid ? "selected" : ""}>${esc(userName(uid))}</option>`).join("")}</select></label><label class="form-field"><span>截止日期 <i>必填</i></span><input type="datetime-local" name="dueAt" required value="${localDate.toISOString().slice(0,16)}"></label></div><label class="form-field"><span>狀態${canSetStatus ? "" : "（僅負責人或組長可更新）"}</span><select name="status" ${canSetStatus ? "" : "disabled"}><option value="todo" ${t.status === "todo" ? "selected" : ""}>待處理</option><option value="in_progress" ${t.status === "in_progress" ? "selected" : ""}>進行中</option><option value="done" ${t.status === "done" ? "selected" : ""}>已完成</option></select></label><div class="dialog-actions">${canDelete ? `<button type="button" class="button button-plain danger-text" data-action="delete-task" data-id="${task.id}">刪除任務</button>` : ""}<button type="button" class="button button-outline" data-action="close-dialog">取消</button><button class="button button-primary">儲存任務</button></div></form>`, true);
   }
   function meetingDialog() {
     const next = new Date(Date.now()+86400000); next.setHours(19,30,0,0); const dateValue = new Date(next.getTime()-next.getTimezoneOffset()*60000).toISOString().slice(0,16);
@@ -163,6 +167,7 @@
   function editMeeting(id) { const m=teamMeetings().find(x=>x.id===id); if(!m)return; const start=new Date(m.startsAt),end=new Date(m.endsAt); const local=d=>{d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)}; openDialog(`<div class="eyebrow">EDIT DISCUSSION</div><h2>編輯已發布討論</h2><p class="dialog-intro">儲存後會通知全體組員。</p><form id="meeting-edit-form" data-id="${m.id}"><label class="form-field"><span>討論主題</span><input name="title" required value="${esc(m.title)}"></label><div class="two-fields"><label class="form-field"><span>開始時間</span><input name="startsAt" type="datetime-local" required value="${local(start)}"></label><label class="form-field"><span>結束時間</span><input name="endsAt" type="datetime-local" required value="${local(end)}"></label></div><label class="form-field"><span>地點／視訊連結</span><input name="location" required value="${esc(m.location)}"></label><label class="form-field"><span>議程</span><textarea name="agenda" rows="3">${esc(m.agenda)}</textarea></label><div class="dialog-actions"><button type="button" class="button button-outline" data-action="close-dialog">取消</button><button class="button button-primary">儲存並通知全組</button></div></form>`,true); }
 
   document.addEventListener("click", async event => {
+    try {
     const viewBtn = event.target.closest("[data-view]");
     if (viewBtn) { event.preventDefault(); await setView(viewBtn.dataset.view); return; }
     const btn = event.target.closest("[data-action]"); if (!btn) return;
@@ -174,6 +179,7 @@
     if (action === "edit-meeting") editMeeting(id);
     if (action === "close-dialog") dialog.close();
     if (action === "toggle-task") { const t=teamTasks().find(x=>x.id===id); if(!t || !(t.assigneeUid===data.state.currentUid || isLeader())) return toast("只有任務負責人或組長可更新狀態。"); await data.updateTask(id,{status:t.status === "done" ? "todo" : "done"}); toast(t.status === "done" ? "任務已重新開啟" : "任務已標記完成"); render(); }
+    if (action === "delete-task") { if(!confirm("確定刪除這項任務？刪除後團隊成員都看不到它。")) return; await data.deleteTask(id); dialog.close(); render(); toast("任務已從 Firestore 刪除。"); }
     if (action === "receipt") { await data.respond(id,{receiptStatus:"received",receivedAt:new Date().toISOString()}); await data.addNotification({type:"meeting",entityId:id,title:"已確認收到",body:"你已確認收到討論通知。"}); toast("已確認收到；收件提醒已停止。"); dialog.close(); render(); }
     if (action === "rsvp-yes" || action === "rsvp-no") { await data.respond(id,{attendanceStatus:action === "rsvp-yes" ? "attending" : "not_attending",respondedAt:new Date().toISOString()}); toast("出席狀態已更新，後續提醒已停止。"); dialog.close(); render(); }
     if (action === "approve-meeting") { if(!isLeader())return toast("只有組長可以確認並發布討論。"); await data.updateMeeting(id,{status:"published",approvedByUid:data.state.currentUid}); await data.addNotification({type:"meeting",entityId:id,title:"討論已發布",body:`${teamMeetings().find(m=>m.id===id)?.title} 已確認發布，請回覆收件與出席狀態。`}); toast("討論已發布，已為組員建立回覆狀態。"); render(); }
@@ -186,14 +192,29 @@
     if (action === "rotate-invite") { if(!isLeader())return toast("只有組長可以管理邀請碼。"); if(confirm("換發後舊邀請碼會立即失效，確定繼續？")){await data.rotateInvite();render();toast("邀請碼已換發。");} }
     if (action === "create-team") { const name=prompt("輸入新團隊名稱："); if(name?.trim()){await data.createTeam(name.trim());render();toast("新團隊已建立。");} }
     if (action === "join-team") { const input=document.querySelector("#join-code"); try {const team=await data.joinTeam(input.value);render();toast(`已加入「${team.name}」。`);} catch(e){toast(e.message);} }
-    if (action === "reset-demo") { if(confirm("將清除目前本機模擬變更並回到初始資料，確定重設？")){await data.reset();render();toast("已重設示範資料。");} }
-    if (action === "switch-role") { const users=data.state.users; const index=users.findIndex(u=>u.uid===data.state.currentUid); await data.signIn(users[(index+1)%users.length].uid); render(); toast(`已切換為${data.currentUser.role === "leader" ? "組長" : "組員"}：${data.currentUser.name}`); }
-    if (action === "login") { await data.signIn(btn.dataset.uid); render(); toast("已進入示範工作空間。"); }
-    if (action === "logout") { await data.signOut(); render(); }
+    if (action === "login") {
+      try {
+        if (!window.FirebaseAuth) throw new Error("Firebase 登入服務尚未載入，請重新整理頁面。");
+        await window.FirebaseAuth.signIn();
+      } catch (error) {
+        const messages = {
+          "auth/popup-closed-by-user": "登入視窗已關閉。",
+          "auth/popup-blocked": "瀏覽器封鎖了登入視窗，請允許彈出視窗後重試。",
+          "auth/unauthorized-domain": "目前網站網域尚未加入 Firebase 授權網域。",
+          "auth/operation-not-allowed": "Firebase 專案尚未啟用 Google 登入。"
+        };
+        toast(messages[error.code] || error.message || "Google 登入失敗，請稍後重試。");
+      }
+    }
+    if (action === "logout") {
+      try { await window.FirebaseAuth?.signOut(); }
+      catch (error) { toast(error.message || "登出失敗，請稍後重試。"); }
+    }
+    } catch (error) { toast(error.message || "操作失敗，請稍後重試。"); }
   });
 
   document.addEventListener("change", async event => {
-    if (event.target.id === "team-select") { await data.setTeam(event.target.value); render(); }
+    if (event.target.id === "team-select") { try { await data.setTeam(event.target.value); render(); } catch (error) { toast(error.message); } }
     if (event.target.id === "task-search") applyTaskFilter();
   });
   document.addEventListener("input", event => { if(event.target.id === "task-search") applyTaskFilter(); });
@@ -206,12 +227,16 @@
     document.querySelectorAll(".task-table-row").forEach(row=>{const matchFilter=selected === "all" || (selected === "overdue" ? row.dataset.taskOverdue === "true" : row.dataset.taskStatus === selected); const matchText=row.textContent.toLowerCase().includes(q); row.hidden=!(matchFilter && matchText);});
   }
   document.addEventListener("submit", async event => {
+    try {
     event.preventDefault(); const form=event.target; const values=Object.fromEntries(new FormData(form).entries());
-    if(form.id === "task-form") { const dueAt=new Date(values.dueAt); const old=form.dataset.id ? teamTasks().find(t=>t.id===form.dataset.id) : null; const allowed=!old || old.assigneeUid===data.state.currentUid || isLeader(); const payload={title:values.title.trim(),description:values.description.trim(),assigneeUid:values.assigneeUid,dueAt:dueAt.toISOString(),status:allowed ? values.status : old.status}; if(form.dataset.id) await data.updateTask(form.dataset.id,payload); else await data.createTask(payload); dialog.close(); render(); toast(form.dataset.id ? "任務已更新。" : "任務已建立。提醒已加入模擬排程。"); }
+    if(form.id === "create-team-form") { await data.createTeam(values.name); render(); toast("團隊已建立；可複製邀請碼邀請組員。"); }
+    if(form.id === "join-team-form") { const team=await data.joinTeam(values.code); render(); toast(`已加入「${team.name}」。`); }
+    if(form.id === "task-form") { const dueAt=new Date(values.dueAt); const old=form.dataset.id ? teamTasks().find(t=>t.id===form.dataset.id) : null; const allowed=!old || old.assigneeUid===data.state.currentUid || isLeader(); const payload={title:values.title.trim(),description:values.description.trim(),assigneeUid:values.assigneeUid,dueAt:dueAt.toISOString(),status:allowed ? (values.status || old?.status || "todo") : old.status}; if(form.dataset.id) await data.updateTask(form.dataset.id,payload); else await data.createTask(payload); dialog.close(); render(); toast(form.dataset.id ? "任務已更新。" : "任務已建立並同步至 Firestore。"); }
     if(form.id === "meeting-form") { const startsAt=new Date(values.startsAt),endsAt=new Date(values.endsAt); if(endsAt<=startsAt)return toast("結束時間需晚於開始時間。"); const meeting=await data.createMeeting({title:values.title.trim(),startsAt:startsAt.toISOString(),endsAt:endsAt.toISOString(),location:values.location.trim(),agenda:values.agenda.trim()}); await data.addNotification({type:"meeting",entityId:meeting.id,title:"新討論提案待審核",body:`${data.currentUser.name} 提出「${meeting.title}」，等待組長確認。`}); dialog.close();render();toast("已送交組長確認，發布前不會通知全組。"); }
     if(form.id === "meeting-edit-form") { const startsAt=new Date(values.startsAt),endsAt=new Date(values.endsAt); if(endsAt<=startsAt)return toast("結束時間需晚於開始時間。"); await data.updateMeeting(form.dataset.id,{title:values.title.trim(),startsAt:startsAt.toISOString(),endsAt:endsAt.toISOString(),location:values.location.trim(),agenda:values.agenda.trim()}); await data.addNotification({type:"meeting",entityId:form.dataset.id,title:"討論內容已更新",body:"組長更新了已發布討論，請查看最新時間與地點。"});dialog.close();render();toast("討論已更新，已建立全組通知。"); }
-    if(form.id === "team-name-form") { if(!isLeader())return toast("只有組長可以修改團隊名稱。"); currentTeam().name=values.name.trim(); localStorage.setItem("yjq-demo-v1",JSON.stringify(data.state));render();toast("團隊名稱已更新。"); }
+    if(form.id === "team-name-form") { await data.updateTeamName(values.name); render(); toast("團隊名稱已更新並同步。"); }
     if(form.id === "ai-form") generateDraft(values);
+    } catch (error) { toast(error.message || "儲存失敗，請稍後重試。"); }
   });
   function generateDraft(values) {
     const box=document.querySelector("#draft-results"); if(!box)return;
@@ -221,14 +246,31 @@
     box.dataset.drafts="true"; toast("模擬任務草稿已產生，請先檢查並指派負責人。");
   }
   document.addEventListener("click", async event => {
+    try {
     const btn=event.target.closest('[data-action="accept-drafts"]');if(!btn)return;
     const items=[...document.querySelectorAll(".draft-item")].filter(x=>x.querySelector("input[type=checkbox]").checked);
     if(!items.length)return toast("請至少選擇一項草稿。");
     if(items.some(x=>!x.querySelector("[data-draft-title]").value.trim()||!x.querySelector("[data-draft-owner]").value))return toast("請為每個採用的草稿填寫名稱並指派負責人。");
     for(const item of items){const due=new Date(`${item.querySelector("[data-draft-due]").value}T23:59`);await data.createTask({title:item.querySelector("[data-draft-title]").value.trim(),description:"由 Gemini 任務草稿確認採用",assigneeUid:item.querySelector("[data-draft-owner]").value,dueAt:due.toISOString(),status:"todo"});}
-    await setView("tasks");toast(`已建立 ${items.length} 項任務。`);
+    await setView("tasks");toast(`已建立 ${items.length} 項任務並同步至 Firestore。`);
+    } catch (error) { toast(error.message || "草稿任務儲存失敗。"); }
   });
 
   dialog.addEventListener("click", event => { if(event.target === dialog) dialog.close(); });
+  window.addEventListener("firebase-auth-state", async event => {
+    try {
+      if (event.detail) await data.setAuthenticatedUser(event.detail);
+      else await data.clearAuthenticatedUser();
+    } catch (error) {
+      data.state.loading = false;
+      data.state.error = error.code === "permission-denied" ? "Firestore 權限規則尚未允許讀取帳號資料。" : (error.message || "載入帳號資料失敗。");
+    }
+    render();
+  });
+  window.addEventListener("firebase-auth-error", event => {
+    data.state.error = event.detail?.message || "Firebase Authentication 初始化失敗。";
+    render();
+  });
+  window.addEventListener("data-changed", render);
   render();
 })();
